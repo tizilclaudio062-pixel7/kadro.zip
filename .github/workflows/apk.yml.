@@ -1,21 +1,52 @@
+
 name: Gerar APK
-on: [push, workflow_dispatch]
+
+on:
+  push:
+  workflow_dispatch:
+
 jobs:
-  apk:
+  build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - run: unzip -q kadro.zip
-      - uses: actions/setup-java@v4
+      - name: Baixar codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+          java-version: '17'
+
+      - name: Configurar Android
+        uses: android-actions/setup-android@v3
+
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle assembleDebug
-        working-directory: kadro-android-studio
-      - uses: actions/upload-artifact@v4
+
+      - name: Extrair projeto
+        run: unzip -q kadro-android-studio.zip -d source
+
+      - name: Compilar APK
+        shell: bash
+        run: |
+          PROJECT_FILE=$(find source -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "Arquivo settings.gradle nao encontrado"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          gradle -p "$PROJECT_DIR" assembleDebug
+
+      - name: Salvar APK
+        uses: actions/upload-artifact@v4
         with:
           name: kadro-apk
-          path: kadro-android-studio/app/build/outputs/apk/debug/app-debug.apk
+          path: source/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
